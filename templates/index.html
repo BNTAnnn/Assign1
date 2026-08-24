@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vietnam Housing Valuator - Intelligent System</title>
+    <!-- Google Fonts: Inter & Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            --glass-bg: rgba(30, 41, 59, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --accent-primary: #10b981; /* Emerald green */
+            --accent-secondary: #6366f1; /* Indigo */
+            --accent-glow: rgba(16, 185, 129, 0.15);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow-x: hidden;
+        }
+
+        header {
+            padding: 2rem 2rem 1rem;
+            text-align: center;
+        }
+
+        h1 {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 800;
+            font-size: 2.5rem;
+            background: linear-gradient(to right, #ffffff, #a7f3d0, #c7d2fe);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.5px;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1rem;
+            font-weight: 400;
+            max-width: 600px;
+            margin: 0 auto;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 1.5rem;
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 2rem;
+            flex-grow: 1;
+        }
+
+        @media (max-width: 968px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 2rem;
+            box-shadow: var(--card-shadow);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .glass-panel:hover {
+            border-color: rgba(255, 255, 255, 0.12);
+        }
+
+        h2.panel-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.4rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            color: #ffffff;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 0.75rem;
+        }
+
+        h2.panel-title i {
+            color: var(--accent-primary);
+        }
+
+        /* Form styling */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 640px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .form-section {
+            grid-column: span 2;
+            margin-top: 1rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .form-section-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--accent-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 0.5rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .form-group.full-width {
+            grid-column: span 2;
+        }
+
+        label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        input[type="number"], select {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 0.75rem 1rem;
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            width: 100%;
+            outline: none;
+        }
+
+        input[type="number"]:focus, select:focus {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+            background: rgba(15, 23, 42, 0.8);
+        }
+
+        select option {
+            background: #0f172a;
+            color: var(--text-main);
+        }
+
+        .btn-predict {
+            grid-column: span 2;
+            background: linear-gradient(135deg, var(--accent-primary) 0%, #059669 100%);
+            border: none;
+            border-radius: 14px;
+            color: #ffffff;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 600;
+            padding: 1rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.75rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 14px 0 rgba(16, 185, 129, 0.3);
+            margin-top: 1rem;
+        }
+
+        .btn-predict:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px 0 rgba(16, 185, 129, 0.4);
+            filter: brightness(1.1);
+        }
+
+        .btn-predict:active {
+            transform: translateY(1px);
+        }
+
+        /* Result Panel */
+        .result-panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 450px;
+        }
+
+        .result-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-grow: 1;
+            text-align: center;
+            color: var(--text-muted);
+            gap: 1.5rem;
+            border: 2px dashed rgba(255, 255, 255, 0.05);
+            border-radius: 18px;
+            padding: 2rem;
+        }
+
+        .result-placeholder i {
+            font-size: 3.5rem;
+            background: linear-gradient(to bottom, var(--text-muted), rgba(255,255,255,0.05));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .result-display {
+            display: none;
+            flex-direction: column;
+            gap: 1.5rem;
+            animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            height: 100%;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .price-badge {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(99, 102, 241, 0.1) 100%);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            border-radius: 20px;
+            padding: 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .price-badge::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(to right, var(--accent-primary), var(--accent-secondary));
+        }
+
+        .price-title {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+
+        .price-value {
+            font-family: 'Outfit', sans-serif;
+            font-size: 3.2rem;
+            font-weight: 800;
+            color: #ffffff;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+            display: inline-block;
+        }
+
+        .price-unit {
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: var(--accent-primary);
+        }
+
+        .valuation-details {
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 16px;
+            padding: 1.25rem;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.65rem 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            font-size: 0.9rem;
+        }
+
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            color: var(--text-muted);
+        }
+
+        .detail-val {
+            font-weight: 600;
+            color: #ffffff;
+        }
+
+        /* Loading spinner */
+        .spinner {
+            display: none;
+            width: 45px;
+            height: 45px;
+            border: 3.5px solid rgba(16, 185, 129, 0.1);
+            border-radius: 50%;
+            border-top-color: var(--accent-primary);
+            animation: spin 1s ease-in-out infinite;
+            margin-bottom: 1rem;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            animation: pulse 1.5s infinite ease-in-out;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+
+        /* System Diagram section */
+        .system-footer {
+            max-width: 1200px;
+            width: 100%;
+            margin: 2rem auto;
+            padding: 0 1.5rem 2rem;
+        }
+
+        .diagram-panel {
+            background: rgba(15, 23, 42, 0.4);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 1.5rem;
+            text-align: center;
+        }
+
+        .diagram-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+        }
+
+        .diagram-flex {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .diagram-step {
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 0.75rem 1.25rem;
+            font-size: 0.85rem;
+            min-width: 140px;
+        }
+
+        .diagram-step.active-step {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.1);
+        }
+
+        .diagram-step-title {
+            font-weight: 700;
+            color: var(--accent-primary);
+            margin-bottom: 0.25rem;
+        }
+
+        .diagram-arrow {
+            color: var(--text-muted);
+            font-size: 1rem;
+        }
+
+        @media (max-width: 640px) {
+            .diagram-flex {
+                flex-direction: column;
+            }
+            .diagram-arrow {
+                transform: rotate(90deg);
+                margin: 0.25rem 0;
+            }
+        }
+
+        footer {
+            padding: 1.5rem;
+            text-align: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.03);
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        footer a {
+            color: var(--accent-primary);
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Vietnam Housing Valuator</h1>
+        <div class="subtitle">An Intelligent System leveraging Random Forest Regressor to predict real estate prices based on spatial and physical features.</div>
+    </header>
+
+    <div class="container">
+        <!-- Input Form Panel -->
+        <div class="glass-panel">
+            <h2 class="panel-title"><i class="fa-solid fa-house-chimney"></i> Property Specifications</h2>
+            
+            <form id="valuationForm">
+                <div class="form-grid">
+                    
+                    <!-- Section: Dimensions -->
+                    <div class="form-section">
+                        <div class="form-section-title">Physical Dimensions</div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="Area">Area (m²)</label>
+                        <input type="number" id="Area" name="Area" min="10" max="600" step="0.1" value="80" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="Frontage">Frontage Width (m)</label>
+                        <input type="number" id="Frontage" name="Frontage" min="1" max="80" step="0.1" value="5.0" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="Access Road">Access Road Width (m)</label>
+                        <input type="number" id="Access Road" name="Access Road" min="1" max="90" step="0.1" value="6.0" required>
+                    </div>
+
+                    <div class="form-group">
+                        <!-- Spacer for balance -->
+                    </div>
+
+                    <!-- Section: Building Specs -->
+                    <div class="form-section">
+                        <div class="form-section-title">Structure & Layout</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="Floors">Number of Floors</label>
+                        <input type="number" id="Floors" name="Floors" min="1" max="10" value="3" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="Bedrooms">Number of Bedrooms</label>
+                        <input type="number" id="Bedrooms" name="Bedrooms" min="1" max="10" value="3" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="Bathrooms">Number of Bathrooms</label>
+                        <input type="number" id="Bathrooms" name="Bathrooms" min="1" max="10" value="3" required>
+                    </div>
+
+                    <div class="form-group">
+                        <!-- Balance spacer -->
+                    </div>
+
+                    <!-- Section: Categorical metadata -->
+                    <div class="form-section">
+                        <div class="form-section-title">Administrative & Legal</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="City">City / Province</label>
+                        <select id="City" name="City" required>
+                            <option value="">Loading cities...</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="Legal status">Legal Status</label>
+                        <select id="Legal status" name="Legal status" required>
+                            <option value="">Loading options...</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="Furniture state">Furniture State</label>
+                        <select id="Furniture state" name="Furniture state" required>
+                            <option value="">Loading options...</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <!-- Balance spacer -->
+                    </div>
+
+                    <div class="form-group">
+                        <label for="House direction">House Direction</label>
+                        <select id="House direction" name="House direction" required>
+                            <option value="">Loading options...</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="Balcony direction">Balcony Direction</label>
+                        <select id="Balcony direction" name="Balcony direction" required>
+                            <option value="">Loading options...</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn-predict" id="predictBtn">
+                        <i class="fa-solid fa-calculator"></i> Calculate Price
+                    </button>
+                    
+                </div>
+            </form>
+        </div>
+
+        <!-- Result Panel -->
+        <div class="glass-panel result-panel">
+            <h2 class="panel-title"><i class="fa-solid fa-chart-line"></i> Valuation Output</h2>
+            
+            <!-- Default state -->
+            <div class="result-placeholder" id="placeholderState">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <div>
+                    <h3>Ready for Valuation</h3>
+                    <p style="font-size: 0.85rem; margin-top: 0.5rem;">Fill in the property details on the left and click "Calculate Price" to execute the inference pipeline.</p>
+                </div>
+            </div>
+
+            <!-- Loading state -->
+            <div class="result-placeholder" id="loadingState" style="display: none;">
+                <div class="spinner"></div>
+                <div class="loading-text" id="loadingProgress">Running Random Forest Regressor...</div>
+            </div>
+
+            <!-- Result state -->
+            <div class="result-display" id="resultState">
+                <div class="price-badge">
+                    <div class="price-title">Estimated Market Value</div>
+                    <div class="price-value" id="predictedPrice">--</div>
+                    <div class="price-unit">Tỷ VNĐ</div>
+                </div>
+
+                <div class="valuation-details">
+                    <div class="detail-row">
+                        <span class="detail-label">Price per m²</span>
+                        <span class="detail-val" id="pricePerM2">-- Million VND/m²</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Location Premium</span>
+                        <span class="detail-val" id="resCity">--</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Legal Security</span>
+                        <span class="detail-val" id="resLegal">--</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Inference Engine</span>
+                        <span class="detail-val" style="color: var(--accent-primary);">Random Forest Regressor</span>
+                    </div>
+                </div>
+                
+                <div style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; padding: 0.5rem;">
+                    <i class="fa-solid fa-circle-info" style="color: var(--accent-secondary); margin-right: 4px;"></i>
+                    This estimation is built on historical real estate postings. Actual prices may vary depending on micro-geography and market fluctuations.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Architecture Diagram Footer -->
+    <div class="system-footer">
+        <div class="diagram-panel">
+            <div class="diagram-title">Computational Pipeline (Slide 01 Philosophy)</div>
+            <div class="diagram-flex">
+                <div class="diagram-step" id="step-input">
+                    <div class="diagram-step-title">1. Raw Input</div>
+                    <div style="color: var(--text-muted); font-size: 0.75rem;">Physical + Administrative descriptions</div>
+                </div>
+                <div class="diagram-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+                <div class="diagram-step" id="step-repr">
+                    <div class="diagram-step-title">2. Representation</div>
+                    <div style="color: var(--text-muted); font-size: 0.75rem;">11-Dimensional Feature Vector</div>
+                </div>
+                <div class="diagram-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+                <div class="diagram-step" id="step-model">
+                    <div class="diagram-step-title">3. Model</div>
+                    <div style="color: var(--text-muted); font-size: 0.75rem;">Random Forest (100 Trees)</div>
+                </div>
+                <div class="diagram-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+                <div class="diagram-step" id="step-output">
+                    <div class="diagram-step-title">4. Decision</div>
+                    <div style="color: var(--text-muted); font-size: 0.75rem;">Market Valuation (Tỷ VNĐ)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        Developed for PTIT Intelligent System Development Class &bull; Student: Bùi Nguyễn Thái An (B23DCCE001) &bull; Instructor: PGS. TS. Đinh Quê Trân
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            loadCategoryOptions();
+            
+            const form = document.getElementById('valuationForm');
+            form.addEventListener('submit', handleFormSubmit);
+        });
+
+        // Fetch categories from Backend and dynamically populate dropdowns
+        async function loadCategoryOptions() {
+            try {
+                const response = await fetch('/api/categories');
+                if (!response.ok) throw new Error('Failed to load category metadata');
+                const categories = await response.json();
+                
+                populateSelect('City', categories['City'], 'Hà Nội');
+                populateSelect('Legal status', categories['Legal status'], 'Have certificate');
+                populateSelect('Furniture state', categories['Furniture state'], 'Full');
+                populateSelect('House direction', categories['House direction'], 'Unknown');
+                populateSelect('Balcony direction', categories['Balcony direction'], 'Unknown');
+                
+            } catch (err) {
+                console.error("Error setting up select fields:", err);
+                alert("Could not load category meta options. Make sure model_data.pkl has been created and Flask server is fully running.");
+            }
+        }
+
+        function populateSelect(elementId, options, defaultValue) {
+            const selectEl = document.getElementById(elementId);
+            if (!selectEl || !options) return;
+            
+            selectEl.innerHTML = '';
+            
+            options.forEach(opt => {
+                const option = document.createElement('option');
+                option.value = opt;
+                option.textContent = opt;
+                if (opt === defaultValue) {
+                    option.selected = true;
+                }
+                selectEl.appendChild(option);
+            });
+        }
+
+        // Handle prediction
+        async function handleFormSubmit(e) {
+            e.preventDefault();
+            
+            const form = document.getElementById('valuationForm');
+            const formData = new FormData(form);
+            
+            // Build raw input dictionary
+            const inputData = {};
+            formData.forEach((value, key) => {
+                if (['Area', 'Frontage', 'Access Road', 'Floors', 'Bedrooms', 'Bathrooms'].includes(key)) {
+                    inputData[key] = parseFloat(value);
+                } else {
+                    inputData[key] = value;
+                }
+            });
+            
+            // UI elements
+            const placeholderState = document.getElementById('placeholderState');
+            const loadingState = document.getElementById('loadingState');
+            const resultState = document.getElementById('resultState');
+            const loadingProgress = document.getElementById('loadingProgress');
+            
+            // Highlight steps in diagram
+            const highlightStep = (stepId) => {
+                document.querySelectorAll('.diagram-step').forEach(el => el.classList.remove('active-step'));
+                const target = document.getElementById(stepId);
+                if (target) target.classList.add('active-step');
+            };
+
+            // Switch to loading state
+            placeholderState.style.display = 'none';
+            resultState.style.display = 'none';
+            loadingState.style.display = 'flex';
+            
+            // Simulate pipeline step delays to showcase system processing
+            highlightStep('step-input');
+            loadingProgress.textContent = "Raw Input received. Constructing Feature Vector...";
+            
+            await sleep(600);
+            highlightStep('step-repr');
+            loadingProgress.textContent = "Imputing values and running Label Encoders...";
+            
+            await sleep(500);
+            highlightStep('step-model');
+            loadingProgress.textContent = "Executing Random Forest Regressor (100 Trees)...";
+            
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(inputData)
+                });
+                
+                if (!response.ok) {
+                    const errData = await response.json();
+                    throw new Error(errData.error || 'Server error occurred during prediction');
+                }
+                
+                const data = await response.json();
+                
+                await sleep(400);
+                highlightStep('step-output');
+                
+                // Show result
+                loadingState.style.display = 'none';
+                resultState.style.display = 'flex';
+                
+                // Count-up animation for price value
+                animatePrice(data.prediction);
+                
+                // Fill detailed metrics
+                const area = parseFloat(inputData['Area']);
+                const pricePerM2 = (data.prediction * 1000) / area; // Price in Billion -> Million VND/m2
+                document.getElementById('pricePerM2').textContent = `${pricePerM2.toFixed(1)} Million VND/m²`;
+                document.getElementById('resCity').textContent = inputData['City'];
+                document.getElementById('resLegal').textContent = inputData['Legal status'];
+                
+            } catch (err) {
+                loadingState.style.display = 'none';
+                placeholderState.style.display = 'flex';
+                highlightStep('none');
+                alert(`Error: ${err.message}`);
+            }
+        }
+
+        function animatePrice(finalValue) {
+            const el = document.getElementById('predictedPrice');
+            const duration = 1200; // ms
+            const start = 0;
+            const startTime = performance.now();
+            
+            function update(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                
+                // Easing out quadratic
+                const easeProgress = progress * (2 - progress);
+                const currentValue = start + (finalValue - start) * easeProgress;
+                
+                el.textContent = currentValue.toFixed(2);
+                
+                if (progress < 1) {
+                    requestAnimationFrame(update);
+                } else {
+                    el.textContent = finalValue.toFixed(2);
+                }
+            }
+            
+            requestAnimationFrame(update);
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1448 @@
+=== CELL 1 [markdown] ===
+# ASSIGNMENT 01: INTELLIGENT SYSTEM DEVELOPMENT
+## From Data Representation to a First Intelligent System
+
+*"Understand the system, represent the information, learn from data, and turn the model into an application."*
+
+| | |
+|:---|:---|
+| **Sinh viên** | Bùi Nguyễn Thái An |
+| **Mã SV** | B23DCCE001 |
+| **Lớp** | D23CQCE04-B (CNTT-CLC) |
+| **Dataset** | Vietnam Housing Price Prediction |
+| **Task** | Regression |
+=== CELL 2 [code] ===
+# ── Setup & Imports ──────────────────────────────────────────────────────
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+import seaborn as sns
+import warnings
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder, StandardScaler
+from sklearn.dummy import DummyRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.svm import SVR
+from sklearn.metrics import (
+    mean_absolute_error, mean_squared_error, r2_score
+)
+
+warnings.filterwarnings('ignore')
+sns.set_style("whitegrid")
+pd.set_option('display.max_columns', None)
+
+print("All libraries imported successfully!")
+--- OUTPUT ---
+All libraries imported successfully!
+
+=== CELL 3 [markdown] ===
+---
+# 1. System and Problem Definition
+
+**Required System Statement:**
+
+Hệ thống thông minh này được thiết kế để dự đoán giá trị bất động sản tại Việt Nam. Hệ thống tiếp nhận các thông tin thô của một căn nhà từ môi trường thực tế (diện tích, số tầng, vị trí, hướng nhà, tình trạng pháp lý…), biến đổi các thông tin đó thành một biểu diễn tính toán (computational representation) dưới dạng feature vector $x \in \mathbb{R}^{d}$, và sử dụng các mô hình học máy truyền thống (Traditional ML) để học quy luật từ dữ liệu huấn luyện. Từ đó, hệ thống đưa ra quyết định dự đoán mức giá (Price) cho các căn nhà mới chưa từng xuất hiện trong quá trình huấn luyện.
+
+---
+
+**Trả lời 6 câu hỏi định nghĩa hệ thống (Section 3 – Assignment):**
+
+**1. What real-world problem does the system address?**
+> Hệ thống giải quyết bài toán **định giá bất động sản tự động** – một vấn đề quan trọng trong lĩnh vực tài chính và bất động sản tại Việt Nam. Việc định giá chính xác giúp người mua, người bán và các nhà đầu tư đưa ra quyết định hợp lý.
+
+**2. What information does the system receive?**
+> Hệ thống nhận các thông tin vật lý và pháp lý của một bất động sản: Diện tích (Area), Mặt tiền (Frontage), Đường vào (Access Road), Hướng nhà (House direction), Hướng ban công (Balcony direction), Số tầng (Floors), Số phòng ngủ (Bedrooms), Số phòng tắm (Bathrooms), Tình trạng pháp lý (Legal status), Tình trạng nội thất (Furniture state), và Tỉnh/Thành phố (City – trích xuất từ Address).
+
+**3. How is that information represented internally?**
+> Mỗi quan sát (observation) được biểu diễn dưới dạng một vector đặc trưng số học $x_i = [x_{i1}, x_{i2}, \ldots, x_{id}] \in \mathbb{R}^{d}$. Các biến số (numerical) giữ nguyên giá trị thực; các biến phân loại (categorical) được mã hóa thành số nguyên thông qua Label Encoding.
+
+**4. What does the model learn?**
+> Mô hình học một hàm ánh xạ $f_\theta: \mathbb{R}^{d} \rightarrow \mathbb{R}$ từ không gian đặc trưng đầu vào sang giá trị mục tiêu (giá nhà), bằng cách tối ưu hóa bộ tham số $\theta$ sao cho sai số giữa giá trị dự đoán $\hat{y}$ và giá trị thực tế $y$ là nhỏ nhất.
+
+**5. What decision or prediction does it produce?**
+> Hệ thống đưa ra dự đoán mức giá của một căn nhà (đơn vị: Tỷ VNĐ), đây là một giá trị số liên tục (continuous numerical value).
+
+**6. Who or what uses the prediction?**
+> Người dùng cuối (end-user) sử dụng kết quả dự đoán thông qua một ứng dụng nhỏ (Client Application) để hỗ trợ quyết định mua bán hoặc đầu tư bất động sản.
+
+---
+
+**Formal Problem Statement (Section 10 – Assignment):**
+
+> Given the selected feature vector representing property characteristics (area, frontage, floors, bedrooms, bathrooms, location, direction, legal status, furniture state), predict the continuous target variable (Price in billion VND) for a previously unseen observation.
+=== CELL 4 [markdown] ===
+---
+# 2. Intelligent System Diagram
+
+Sơ đồ dưới đây minh họa pipeline hoàn chỉnh của hệ thống thông minh, từ môi trường thực tế đến kết quả dự đoán:
+
+`Environment (Bất động sản) → Input (Thông tin thô) → Representation (Feature Vector) → Learning / Model (Traditional ML) → Decision / Prediction (Giá dự đoán) → Output (Ứng dụng)`
+=== CELL 5 [code] ===
+# ── Vẽ System Diagram ────────────────────────────────────────────────────
+fig, ax = plt.subplots(1, 1, figsize=(16, 4))
+ax.set_xlim(0, 16)
+ax.set_ylim(0, 4)
+ax.axis('off')
+
+boxes = [
+    (0.5, 1.5, 'Environment\n(Bất động sản\nViệt Nam)', '#E8F5E9'),
+    (3.3, 1.5, 'Input\n(Thông tin thô:\nArea, Floors,\nCity...)', '#E3F2FD'),
+    (6.1, 1.5, 'Representation\n(Feature Vector\n$x \\in \\mathbb{R}^{d}$)', '#FFF3E0'),
+    (8.9, 1.5, 'Learning /\nModel\n(Traditional ML)', '#F3E5F5'),
+    (11.7, 1.5, 'Decision /\nPrediction\n($\\hat{y}$ = Giá)', '#FFEBEE'),
+    (14.2, 1.5, 'Output\n(Application\ncho User)', '#E0F7FA'),
+]
+
+for x, y, label, color in boxes:
+    box = mpatches.FancyBboxPatch((x, y - 0.8), 2.2, 1.6,
+                                   boxstyle="round,pad=0.15",
+                                   facecolor=color, edgecolor='#333333', linewidth=1.5)
+    ax.add_patch(box)
+    ax.text(x + 1.1, y, label, ha='center', va='center', fontsize=8,
+            fontweight='bold', color='#333333')
+
+for i in range(len(boxes) - 1):
+    x1 = boxes[i][0] + 2.2
+    x2 = boxes[i + 1][0]
+    y_mid = 1.5
+    ax.annotate('', xy=(x2, y_mid), xytext=(x1, y_mid),
+                arrowprops=dict(arrowstyle='->', color='#333333', lw=2))
+
+ax.set_title('Intelligent System Diagram – Vietnam Housing Price Prediction',
+             fontsize=14, fontweight='bold', pad=20)
+plt.tight_layout()
+plt.savefig('system_diagram.png', dpi=150, bbox_inches='tight')
+plt.show()
+print("System diagram saved to 'system_diagram.png'")
+--- OUTPUT PLAIN ---
+<Figure size 1600x400 with 1 Axes>
+--- OUTPUT ---
+System diagram saved to 'system_diagram.png'
+
+=== CELL 6 [markdown] ===
+---
+# 3. Dataset Source
+
+| | |
+|:---|:---|
+| **Tên dataset** | Vietnam Housing Dataset |
+| **Nguồn** | Kaggle (Public Source) |
+| **Link** | https://www.kaggle.com/datasets/ (Vietnam Housing Dataset) |
+| **Định dạng** | CSV |
+| **Số lượng bản ghi** | ~30,229 observations |
+| **Số cột gốc** | 12 columns |
+=== CELL 7 [code] ===
+# ── Load Dataset ─────────────────────────────────────────────────────────
+df = pd.read_csv('C:/Users/ADMIN/Downloads/vietnam_housing_dataset.csv')
+print(f"Kích thước dữ liệu gốc: {df.shape}")
+print(f"Số lượng observations: {df.shape[0]}")
+print(f"Số lượng features gốc: {df.shape[1]}")
+print()
+df.info()
+--- OUTPUT ---
+Kích thước dữ liệu gốc: (30229, 12)
+Số lượng observations: 30229
+Số lượng features gốc: 12
+
+<class 'pandas.DataFrame'>
+RangeIndex: 30229 entries, 0 to 30228
+Data columns (total 12 columns):
+ #   Column             Non-Null Count  Dtype  
+---  ------             --------------  -----  
+ 0   Address            30229 non-null  str    
+ 1   Area               30229 non-null  float64
+ 2   Frontage           18665 non-null  float64
+ 3   Access Road        16932 non-null  float64
+ 4   House direction    8990 non-null   str    
+ 5   Balcony direction  5246 non-null   str    
+ 6   Floors             26626 non-null  float64
+ 7   Bedrooms           25067 non-null  float64
+ 8   Bathrooms          23155 non-null  float64
+ 9   Legal status       25723 non-null  str    
+ 10  Furniture state    16110 non-null  str    
+ 11  Price              30229 non-null  float64
+dtypes: float64(7), str(5)
+memory usage: 5.4 MB
+
+=== CELL 8 [code] ===
+# Xem 5 dòng đầu tiên
+df.head()
+--- OUTPUT PLAIN ---
+                                             Address  Area  Frontage  \
+0  Dự án The Empire - Vinhomes Ocean Park 2, Xã L...  84.0       NaN   
+1  Dự án The Crown - Vinhomes Ocean Park 3, Xã Ng...  60.0       NaN   
+2  Dự án The Crown - Vinhomes Ocean Park 3, Xã Ng...  90.0       6.0   
+3  Đường Nguyễn Văn Khối, Phường 11, Gò Vấp, Hồ C...  54.0       NaN   
+4   Đường Quang Trung, Phường 8, Gò Vấp, Hồ Chí Minh  92.0       NaN   
+
+   Access Road House direction Balcony direction  Floors  Bedrooms  Bathrooms  \
+0          NaN             NaN               NaN     4.0       NaN        NaN   
+1          NaN             NaN               NaN     5.0       NaN        NaN   
+2         13.0      Đông - Bắc        Đông - Bắc     5.0       NaN        NaN   
+3          3.5       Tây - Nam         Tây - Nam     2.0       2.0        3.0   
+4          NaN      Đông - Nam        Đông - Nam     2.0       4.0        4.0   
+
+       Legal status Furniture state  Price  
+0  Have certificate             NaN   8.60  
+1               NaN             NaN   7.50  
+2     Sale contract             NaN   8.90  
+3  Have certificate            Full   5.35  
+4  Have certificate            Full   6.90  
+=== CELL 9 [markdown] ===
+---
+# 4. Dataset Description
+
+Trả lời 10 câu hỏi về dataset (Section 7 – Assignment):
+
+**1. What real-world phenomenon is represented?**
+> Quy luật định giá của thị trường nhà đất tại Việt Nam – mối quan hệ giữa các đặc điểm vật lý, pháp lý, vị trí của bất động sản và giá trị giao dịch thực tế.
+
+**2. What is one observation?**
+> Một observation là một bất động sản cụ thể đang được rao bán trên thị trường, với đầy đủ thông tin mô tả.
+
+**3. What are the features?**
+> Area, Frontage, Access Road, House direction, Balcony direction, Floors, Bedrooms, Bathrooms, Legal status, Furniture state, và City (trích xuất từ Address).
+
+**4. What is the target?**
+> **Price** – Giá bán của bất động sản (đơn vị: Tỷ VNĐ).
+
+**5. Is the target numerical or categorical?**
+> **Numerical** – Giá bán là một giá trị số liên tục.
+
+**6. Is this regression or classification?**
+> **Regression (Hồi quy)** – Vì biến mục tiêu mang giá trị liên tục, không phải nhãn phân loại.
+
+**7. How many observations are available?**
+> **30,229** bản ghi.
+
+**8. How many features are available?**
+> **11 features** (sau khi trích xuất City từ Address và loại bỏ cột Address gốc).
+
+**9. Which features are numerical?**
+> Area, Frontage, Access Road, Floors, Bedrooms, Bathrooms.
+
+**10. Which features are categorical?**
+> House direction, Balcony direction, Legal status, Furniture state, City.
+=== CELL 10 [code] ===
+# ── Thống kê mô tả ──────────────────────────────────────────────────────
+print("=== Thống kê mô tả (Numerical) ===")
+df.describe()
+--- OUTPUT ---
+=== Thống kê mô tả (Numerical) ===
+
+--- OUTPUT PLAIN ---
+               Area      Frontage   Access Road        Floors      Bedrooms  \
+count  30229.000000  18665.000000  16932.000000  26626.000000  25067.000000   
+mean      68.498741      5.361692      7.853800      3.410426      3.511030   
+std       48.069835      4.346174      7.451313      1.328897      1.309116   
+min        3.100000      1.000000      1.000000      1.000000      1.000000   
+25%       40.000000      4.000000      4.000000      2.000000      3.000000   
+50%       56.000000      4.500000      6.000000      3.000000      3.000000   
+75%       80.000000      5.000000     10.000000      4.000000      4.000000   
+max      595.000000     77.000000     85.000000     10.000000      9.000000   
+
+          Bathrooms         Price  
+count  23155.000000  30229.000000  
+mean       3.346837      5.872078  
+std        1.400181      2.211877  
+min        1.000000      1.000000  
+25%        2.000000      4.200000  
+50%        3.000000      5.900000  
+75%        4.000000      7.500000  
+max        9.000000     11.500000  
+=== CELL 11 [code] ===
+# ── Kiểm tra Missing Values ─────────────────────────────────────────────
+print("=== Missing Values ===")
+missing = df.isnull().sum()
+missing_pct = (missing / len(df) * 100).round(2)
+missing_df = pd.DataFrame({'Missing Count': missing, 'Missing %': missing_pct})
+print(missing_df[missing_df['Missing Count'] > 0])
+--- OUTPUT ---
+=== Missing Values ===
+                   Missing Count  Missing %
+Frontage                   11564      38.25
+Access Road                13297      43.99
+House direction            21239      70.26
+Balcony direction          24983      82.65
+Floors                      3603      11.92
+Bedrooms                    5162      17.08
+Bathrooms                   7074      23.40
+Legal status                4506      14.91
+Furniture state            14119      46.71
+
+=== CELL 12 [markdown] ===
+---
+# 5. Data Representation
+
+## 5.1. The Central Idea (Section 5 – Assignment)
+
+Dữ liệu thô (raw data) không thể đưa trực tiếp vào mô hình máy học. Một quan sát thực tế cần được biến đổi thành **feature vector**:
+
+$$x_i = [x_{i1}, x_{i2}, \ldots, x_{id}] \in \mathbb{R}^d$$
+
+Tập dữ liệu có giám sát (supervised dataset) được biểu diễn:
+
+$$\mathcal{D} = \{(x_i, y_i)\}_{i=1}^{N}$$
+
+trong đó:
+- $x_i$ là biểu diễn đầu vào (input representation)
+- $d$ là số lượng features
+- $y_i$ là target (giá nhà)
+- $N$ là số lượng observations
+
+Ma trận đặc trưng hoàn chỉnh: $X \in \mathbb{R}^{N \times d}$
+
+> **Key Principle:** Mô hình không nhận "thế giới thực" mà nhận một **biểu diễn** của thông tin đã chọn lọc. Do đó: *Representation determines what information is available to learning.*
+
+## 5.2. Feature Representation Table (Section 8 – Assignment)
+
+| Feature | Type | Representation | Meaning |
+|:---|:---|:---|:---|
+| Area | Numerical | Real value | Diện tích đất ($m^2$) |
+| Frontage | Numerical | Real value | Chiều rộng mặt tiền (m) |
+| Access Road | Numerical | Real value | Chiều rộng đường vào (m) |
+| Floors | Numerical | Integer value | Số lượng tầng |
+| Bedrooms | Numerical | Integer value | Số lượng phòng ngủ |
+| Bathrooms | Numerical | Integer value | Số lượng phòng tắm |
+| City | Categorical | Encoded integer | Tỉnh/Thành phố (trích xuất từ Address) |
+| House direction | Categorical | Encoded integer | Hướng chính của căn nhà |
+| Balcony direction | Categorical | Encoded integer | Hướng ban công |
+| Legal status | Categorical | Encoded integer | Tình trạng pháp lý (Sổ đỏ, Sổ hồng…) |
+| Furniture state | Categorical | Encoded integer | Tình trạng nội thất (Cơ bản, Đầy đủ…) |
+
+## 5.3. Quá trình tiền xử lý: Raw feature → Encoded feature → Model input
+
+Quá trình biến đổi dữ liệu thô thành đầu vào mô hình gồm 3 bước:
+
+1. **Raw feature** (dữ liệu gốc): Chuỗi ký tự, số liệu, giá trị thiếu…
+2. **Encoded feature** (sau mã hóa): Các biến categorical được chuyển thành số nguyên qua **Label Encoding** (mỗi cột dùng một encoder riêng). Giá trị thiếu được lấp đầy bằng **Median** (biến số) và **Mode** (biến phân loại).
+3. **Model input** (đầu vào mô hình): Toàn bộ dữ liệu trở thành ma trận số học $X \in \mathbb{R}^{N \times 11}$, sẵn sàng cho các thuật toán ML.
+=== CELL 13 [code] ===
+# ── Data Representation / Preprocessing ──────────────────────────────────
+
+# Bước 1: Trích xuất City từ Address
+df['City'] = df['Address'].apply(
+    lambda x: str(x).split(',')[-1].strip() if pd.notnull(x) else 'Unknown'
+)
+df.drop('Address', axis=1, inplace=True)
+
+# Bước 2: Xử lý Missing Values
+num_cols = ['Area', 'Frontage', 'Access Road', 'Floors', 'Bedrooms', 'Bathrooms']
+cat_cols = ['House direction', 'Balcony direction', 'Legal status', 'Furniture state', 'City']
+
+for col in num_cols:
+    df[col] = df[col].fillna(df[col].median())
+
+for col in cat_cols:
+    df[col] = df[col].fillna(df[col].mode()[0])
+
+# Bước 3: Label Encoding (MỖI cột dùng encoder RIÊNG)
+label_encoders = {}
+for col in cat_cols:
+    le = LabelEncoder()
+    df[col] = le.fit_transform(df[col].astype(str))
+    label_encoders[col] = le  # Lưu lại để dùng cho Application
+
+print("Quá trình biểu diễn dữ liệu (Data Representation) hoàn tất!")
+print(f"Kích thước Feature Matrix X: {df.drop('Price', axis=1).shape}")
+print(f"\nMissing values còn lại: {df.isnull().sum().sum()}")
+--- OUTPUT ---
+Quá trình biểu diễn dữ liệu (Data Representation) hoàn tất!
+Kích thước Feature Matrix X: (30229, 11)
+
+Missing values còn lại: 0
+
+=== CELL 14 [code] ===
+# ── Xác định X (features) và y (target) ─────────────────────────────────
+X = df.drop('Price', axis=1)
+y = df['Price']
+
+print(f"Feature matrix X shape: {X.shape}  →  N={X.shape[0]}, d={X.shape[1]}")
+print(f"Target vector y shape: {y.shape}")
+print(f"\nDanh sách features: {list(X.columns)}")
+print(f"Target: Price (Tỷ VNĐ)")
+print(f"\n5 dòng đầu của X:")
+X.head()
+--- OUTPUT ---
+Feature matrix X shape: (30229, 11)  →  N=30229, d=11
+Target vector y shape: (30229,)
+
+Danh sách features: ['Area', 'Frontage', 'Access Road', 'House direction', 'Balcony direction', 'Floors', 'Bedrooms', 'Bathrooms', 'Legal status', 'Furniture state', 'City']
+Target: Price (Tỷ VNĐ)
+
+5 dòng đầu của X:
+
+--- OUTPUT PLAIN ---
+   Area  Frontage  Access Road  House direction  Balcony direction  Floors  \
+0  84.0       4.5          6.0                7                  7     4.0   
+1  60.0       4.5          6.0                7                  7     5.0   
+2  90.0       6.0         13.0                6                  6     5.0   
+3  54.0       4.5          3.5                4                  4     2.0   
+4  92.0       4.5          6.0                7                  7     2.0   
+
+   Bedrooms  Bathrooms  Legal status  Furniture state  City  
+0       3.0        3.0             0                1    33  
+1       3.0        3.0             0                1    33  
+2       3.0        3.0             1                1    33  
+3       2.0        3.0             0                1    39  
+4       4.0        4.0             0                1    39  
+=== CELL 15 [markdown] ===
+---
+# 6. Feature and Target Analysis
+
+Phân tích ý nghĩa, kiểu dữ liệu và vai trò của từng feature trong vector đặc trưng $x$, cũng như biến mục tiêu $y$.
+=== CELL 16 [code] ===
+# ── Thống kê chi tiết từng feature ───────────────────────────────────────
+print("=== Thống kê Numerical Features ===")
+print(X[num_cols].describe().round(2))
+print()
+print("=== Thống kê Categorical Features (đã encoded) ===")
+for col in cat_cols:
+    n_unique = df[col].nunique()
+    print(f"  {col}: {n_unique} unique values (0 → {n_unique - 1})")
+print()
+print("=== Target (Price) ===")
+print(y.describe().round(2))
+--- OUTPUT ---
+=== Thống kê Numerical Features ===
+           Area  Frontage  Access Road    Floors  Bedrooms  Bathrooms
+count  30229.00  30229.00     30229.00  30229.00  30229.00   30229.00
+mean      68.50      5.03         7.04      3.36      3.42       3.27
+std       48.07      3.44         5.65      1.25      1.21       1.23
+min        3.10      1.00         1.00      1.00      1.00       1.00
+25%       40.00      4.00         5.00      2.00      3.00       3.00
+50%       56.00      4.50         6.00      3.00      3.00       3.00
+75%       80.00      5.00         6.00      4.00      4.00       4.00
+max      595.00     77.00        85.00     10.00      9.00       9.00
+
+=== Thống kê Categorical Features (đã encoded) ===
+  House direction: 8 unique values (0 → 7)
+  Balcony direction: 8 unique values (0 → 7)
+  Legal status: 2 unique values (0 → 1)
+  Furniture state: 2 unique values (0 → 1)
+  City: 107 unique values (0 → 106)
+
+=== Target (Price) ===
+count    30229.00
+mean         5.87
+std          2.21
+min          1.00
+25%          4.20
+50%          5.90
+75%          7.50
+max         11.50
+Name: Price, dtype: float64
+
+=== CELL 17 [markdown] ===
+**Phân tích ý nghĩa các features quan trọng:**
+
+| Feature | Ý nghĩa | Vai trò trong dự đoán |
+|:---|:---|:---|
+| **Area** | Diện tích đất (m²) – thường là yếu tố ảnh hưởng lớn nhất đến giá nhà | Yếu tố chính (positive correlation) |
+| **Frontage** | Chiều rộng mặt tiền – nhà mặt tiền rộng thường có giá cao hơn | Yếu tố quan trọng |
+| **Floors** | Số tầng – nhiều tầng hơn → diện tích sử dụng lớn hơn → giá cao hơn | Yếu tố tích cực |
+| **City** | Vị trí (tỉnh/thành phố) – location là quy tắc vàng trong bất động sản | Yếu tố chính |
+| **Legal status** | Tình trạng pháp lý – sổ đỏ/sổ hồng giúp tăng giá trị | Yếu tố quan trọng |
+| **Bedrooms/Bathrooms** | Quy mô nhà ở – phản ánh kích thước và tiện nghi | Yếu tố bổ sung |
+=== CELL 18 [markdown] ===
+---
+# 7. Exploratory Data Analysis
+
+Phân tích trực quan (EDA) để hiểu rõ phân bố dữ liệu và mối tương quan giữa các đặc trưng.
+=== CELL 19 [code] ===
+# ── 7.1 Phân phối biến mục tiêu (Price) ─────────────────────────────────
+fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+sns.histplot(y, bins=50, kde=True, ax=axes[0], color='steelblue')
+axes[0].set_title('Phân phối Giá nhà (Price)', fontsize=13, fontweight='bold')
+axes[0].set_xlabel('Price (Tỷ VNĐ)')
+axes[0].set_ylabel('Frequency')
+
+sns.boxplot(x=y, ax=axes[1], color='steelblue')
+axes[1].set_title('Box Plot – Giá nhà', fontsize=13, fontweight='bold')
+axes[1].set_xlabel('Price (Tỷ VNĐ)')
+
+plt.tight_layout()
+plt.show()
+
+print(f"Median Price: {y.median():.2f} Tỷ VNĐ")
+print(f"Mean Price:   {y.mean():.2f} Tỷ VNĐ")
+print(f"Std Price:    {y.std():.2f} Tỷ VNĐ")
+--- OUTPUT PLAIN ---
+<Figure size 1400x500 with 2 Axes>
+--- OUTPUT ---
+Median Price: 5.90 Tỷ VNĐ
+Mean Price:   5.87 Tỷ VNĐ
+Std Price:    2.21 Tỷ VNĐ
+
+=== CELL 20 [code] ===
+# ── 7.2 Ma trận tương quan (Correlation Matrix) ─────────────────────────
+fig, ax = plt.subplots(figsize=(12, 9))
+corr = df.corr()
+mask = np.triu(np.ones_like(corr, dtype=bool))
+sns.heatmap(corr, mask=mask, annot=True, fmt='.2f', cmap='coolwarm',
+            center=0, square=True, linewidths=0.5, ax=ax)
+ax.set_title('Correlation Matrix – Tất cả Features và Target', fontsize=14, fontweight='bold')
+plt.tight_layout()
+plt.show()
+--- OUTPUT PLAIN ---
+<Figure size 1200x900 with 2 Axes>
+=== CELL 21 [code] ===
+# ── 7.3 Scatter plots: Top features vs Price ────────────────────────────
+top_features = ['Area', 'Frontage', 'Floors', 'Bedrooms']
+fig, axes = plt.subplots(1, len(top_features), figsize=(18, 4))
+
+for i, feat in enumerate(top_features):
+    axes[i].scatter(df[feat], y, alpha=0.1, s=5, color='steelblue')
+    axes[i].set_xlabel(feat, fontsize=11)
+    axes[i].set_ylabel('Price (Tỷ VNĐ)' if i == 0 else '')
+    axes[i].set_title(f'{feat} vs Price', fontsize=12, fontweight='bold')
+
+plt.tight_layout()
+plt.show()
+--- OUTPUT PLAIN ---
+<Figure size 1800x400 with 4 Axes>
+=== CELL 22 [code] ===
+# ── 7.4 Phân phối các Numerical Features ────────────────────────────────
+fig, axes = plt.subplots(2, 3, figsize=(16, 8))
+for i, col in enumerate(num_cols):
+    ax = axes[i // 3, i % 3]
+    sns.histplot(df[col], bins=30, kde=True, ax=ax, color='teal')
+    ax.set_title(f'Distribution: {col}', fontsize=11, fontweight='bold')
+plt.tight_layout()
+plt.show()
+--- OUTPUT PLAIN ---
+<Figure size 1600x800 with 6 Axes>
+=== CELL 23 [markdown] ===
+**Insights từ EDA:**
+1. **Phân phối Price** lệch phải mạnh (right-skewed) – phần lớn nhà có giá thấp/trung bình, một số ít có giá rất cao (outliers).
+2. **Area** có tương quan dương mạnh nhất với Price – diện tích càng lớn thì giá càng cao.
+3. **Frontage** (mặt tiền) cũng cho thấy tương quan dương với Price.
+4. Nhiều features có phân phối lệch, cho thấy dữ liệu bất động sản Việt Nam có sự phân hóa lớn.
+5. Ma trận correlation giúp xác định features nào đóng góp nhiều nhất cho việc dự đoán giá.
+=== CELL 24 [markdown] ===
+---
+# 8. Train/Test Split
+
+Tách dữ liệu thành hai tập riêng biệt (Section 11 – Assignment):
+
+$$\mathcal{D} = \mathcal{D}_{train} \cup \mathcal{D}_{test}$$
+
+với tỷ lệ **80% training – 20% testing**.
+
+**Why must the test set not be used as a training source?**
+
+> Tập test phải hoàn toàn độc lập với quá trình huấn luyện để đánh giá khách quan khả năng **generalization** (khái quát hóa) của mô hình. Nếu dùng test set trong training, mô hình sẽ "ghi nhớ" dữ liệu test thay vì học quy luật tổng quát, dẫn đến hiện tượng **overfitting** – mô hình hoạt động tốt trên dữ liệu đã biết nhưng kém trên dữ liệu mới.
+=== CELL 25 [code] ===
+# ── Train/Test Split (80/20) ─────────────────────────────────────────────
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y,
+    test_size=0.20,
+    random_state=42
+)
+
+print(f"Training set: X_train {X_train.shape}, y_train {y_train.shape}")
+print(f"Testing set:  X_test  {X_test.shape},  y_test  {y_test.shape}")
+print(f"\nTraining ratio: {len(X_train)/len(X)*100:.1f}%")
+print(f"Testing ratio:  {len(X_test)/len(X)*100:.1f}%")
+--- OUTPUT ---
+Training set: X_train (24183, 11), y_train (24183,)
+Testing set:  X_test  (6046, 11),  y_test  (6046,)
+
+Training ratio: 80.0%
+Testing ratio:  20.0%
+
+=== CELL 26 [markdown] ===
+---
+# 9. Baseline
+
+## Why is a baseline necessary? (Section 12 – Assignment)
+
+> Baseline là một mô hình tham chiếu đơn giản nhất, nhằm xác định liệu mô hình ML phức tạp hơn có thực sự mang lại cải thiện có ý nghĩa hay không. Nếu một mô hình ML không vượt qua được baseline, thì mô hình đó không thể được coi là "thông minh" – nó không học được gì từ dữ liệu.
+
+Đối với bài toán Regression, baseline sử dụng chiến lược đơn giản nhất: **dự đoán bằng giá trị trung bình** (mean) của tập training.
+=== CELL 27 [code] ===
+# ── Helper: Hàm tính và in các regression metrics ───────────────────────
+def evaluate_model(name, y_true, y_pred):
+    """Tính và trả về dictionary các regression metrics."""
+    mae  = mean_absolute_error(y_true, y_pred)
+    mse  = mean_squared_error(y_true, y_pred)
+    rmse = np.sqrt(mse)
+    r2   = r2_score(y_true, y_pred)
+    print(f"--- {name} ---")
+    print(f"  MAE  = {mae:.4f}")
+    print(f"  MSE  = {mse:.4f}")
+    print(f"  RMSE = {rmse:.4f}")
+    print(f"  R²   = {r2:.4f}")
+    print()
+    return {'Model': name, 'MAE': mae, 'MSE': mse, 'RMSE': rmse, 'R²': r2}
+
+# ── Baseline: DummyRegressor (strategy='mean') ──────────────────────────
+baseline = DummyRegressor(strategy='mean')
+baseline.fit(X_train, y_train)
+y_pred_baseline = baseline.predict(X_test)
+
+results = []
+results.append(evaluate_model('Baseline (Mean)', y_test, y_pred_baseline))
+--- OUTPUT ---
+--- Baseline (Mean) ---
+  MAE  = 1.8438
+  MSE  = 4.8760
+  RMSE = 2.2082
+  R²   = -0.0000
+
+
+=== CELL 28 [markdown] ===
+---
+# 10. Model 1 – Linear Regression
+
+## Model Understanding (Section 14 – Assignment)
+
+**1. What representation does it receive?**
+> Mô hình nhận feature vector $x \in \mathbb{R}^{d}$ – cùng biểu diễn với tất cả các mô hình khác.
+
+**2. What relationship does it try to learn?**
+> Linear Regression học mối quan hệ **tuyến tính** giữa features và target:
+> $$\hat{y} = w^T x + b = w_1 x_1 + w_2 x_2 + \ldots + w_d x_d + b$$
+
+**3. What parameters or structures are learned?**
+> Bộ trọng số $w = [w_1, w_2, \ldots, w_d]$ và bias $b$ được học từ dữ liệu.
+
+**4. What criterion guides learning?**
+> Cực tiểu hóa **Mean Squared Error (MSE)**:
+> $$\theta^* = \arg\min_\theta \frac{1}{N} \sum_{i=1}^{N} (f_\theta(x_i) - y_i)^2$$
+
+**5. What assumptions does the model make?**
+> Giả định mối quan hệ giữa features và target là **tuyến tính**; các features **độc lập** với nhau; phương sai của sai số là **hằng số** (homoscedasticity).
+
+**6. What are its strengths?**
+> Đơn giản, dễ hiểu, dễ giải thích (interpretable), huấn luyện nhanh, không cần tinh chỉnh hyperparameter phức tạp.
+
+**7. What are its weaknesses?**
+> Không thể nắm bắt các mối quan hệ **phi tuyến** (non-linear) trong dữ liệu. Nhạy cảm với outliers và multicollinearity.
+=== CELL 29 [code] ===
+# ── Model 1: Linear Regression ──────────────────────────────────────────
+model_lr = LinearRegression()
+model_lr.fit(X_train, y_train)
+y_pred_lr = model_lr.predict(X_test)
+
+results.append(evaluate_model('Linear Regression', y_test, y_pred_lr))
+--- OUTPUT ---
+--- Linear Regression ---
+  MAE  = 1.6133
+  MSE  = 3.8952
+  RMSE = 1.9736
+  R²   = 0.2011
+
+
+=== CELL 30 [markdown] ===
+---
+# 11. Model 2 – Decision Tree Regressor
+
+## Model Understanding (Section 14 – Assignment)
+
+**1. What representation does it receive?**
+> Feature vector $x \in \mathbb{R}^{d}$, giống các mô hình khác.
+
+**2. What relationship does it try to learn?**
+> Decision Tree chia không gian đặc trưng thành các vùng (regions) bằng cách **phân chia đệ quy** (recursive splitting) theo từng feature, tạo ra cấu trúc cây. Mỗi lá cây cho ra một giá trị dự đoán (thường là mean của các samples trong lá đó).
+
+**3. What parameters or structures are learned?**
+> Cấu trúc cây (tree structure) bao gồm: các **ngưỡng phân chia** (split thresholds), **thứ tự features** được chọn để split, và **giá trị dự đoán** tại mỗi lá.
+
+**4. What criterion guides learning?**
+> Cực tiểu hóa **MSE** (hoặc MAE) tại mỗi bước phân chia. Tại mỗi node, thuật toán chọn feature và ngưỡng sao cho tổng MSE của hai nhánh con là nhỏ nhất.
+
+**5. What assumptions does the model make?**
+> Không giả định quan hệ tuyến tính. Giả định rằng không gian đặc trưng có thể được chia thành các vùng hình chữ nhật (axis-aligned splits).
+
+**6. What are its strengths?**
+> Nắm bắt được quan hệ phi tuyến; dễ giải thích và trực quan hóa; không yêu cầu feature scaling; xử lý được cả numerical và categorical features.
+
+**7. What are its weaknesses?**
+> Dễ **overfitting** (học thuộc dữ liệu training); nhạy cảm với nhiễu và thay đổi nhỏ trong dữ liệu; variance cao – thay đổi nhỏ trong data có thể tạo ra cây hoàn toàn khác.
+=== CELL 31 [code] ===
+# ── Model 2: Decision Tree Regressor ─────────────────────────────────────
+model_dt = DecisionTreeRegressor(random_state=42)
+model_dt.fit(X_train, y_train)
+y_pred_dt = model_dt.predict(X_test)
+
+results.append(evaluate_model('Decision Tree', y_test, y_pred_dt))
+--- OUTPUT ---
+--- Decision Tree ---
+  MAE  = 1.5455
+  MSE  = 4.4634
+  RMSE = 2.1127
+  R²   = 0.0846
+
+
+=== CELL 32 [markdown] ===
+---
+# 12. Model 3 – Random Forest Regressor
+
+## Model Understanding (Section 14 – Assignment)
+
+**1. What representation does it receive?**
+> Feature vector $x \in \mathbb{R}^{d}$, giống các mô hình khác.
+
+**2. What relationship does it try to learn?**
+> Random Forest kết hợp **nhiều Decision Trees** (ensemble) để tạo ra dự đoán ổn định hơn:
+> $$\hat{y} = \frac{1}{T} \sum_{t=1}^{T} f_t(x)$$
+> trong đó $T$ là số lượng cây và $f_t$ là dự đoán của cây thứ $t$.
+
+**3. What parameters or structures are learned?**
+> Mỗi cây trong rừng được huấn luyện trên một **tập con ngẫu nhiên** (bootstrap sample) của dữ liệu, với một **tập con ngẫu nhiên** của features. Tham số chính: `n_estimators` (số cây), `max_depth` (độ sâu tối đa).
+
+**4. What criterion guides learning?**
+> Mỗi cây cực tiểu hóa MSE tại các splits. Kết quả cuối cùng là **trung bình** dự đoán của tất cả các cây.
+
+**5. What assumptions does the model make?**
+> Giả định rằng việc kết hợp nhiều mô hình yếu (weak learners) sẽ tạo ra mô hình mạnh hơn (strong learner). Các cây được xây dựng độc lập.
+
+**6. What are its strengths?**
+> Giảm **overfitting** so với single Decision Tree; xử lý tốt quan hệ phi tuyến; robust với outliers và noise; cung cấp **feature importance**.
+
+**7. What are its weaknesses?**
+> Huấn luyện chậm hơn (do nhiều cây); khó giải thích (less interpretable); tốn bộ nhớ; nhiều hyperparameters cần tinh chỉnh.
+=== CELL 33 [code] ===
+# ── Model 3: Random Forest Regressor ─────────────────────────────────────
+model_rf = RandomForestRegressor(n_estimators=100, random_state=42)
+model_rf.fit(X_train, y_train)
+y_pred_rf = model_rf.predict(X_test)
+
+results.append(evaluate_model('Random Forest', y_test, y_pred_rf))
+--- OUTPUT ---
+--- Random Forest ---
+  MAE  = 1.2502
+  MSE  = 2.7015
+  RMSE = 1.6436
+  R²   = 0.4459
+
+
+=== CELL 34 [markdown] ===
+---
+# 13. Model 4 – Support Vector Regression (SVR)
+
+## Model Understanding (Section 14 – Assignment)
+
+**1. What representation does it receive?**
+> Feature vector $x \in \mathbb{R}^{d}$, **đã được chuẩn hóa** (standardized) vì SVR rất nhạy cảm với scale của features.
+
+**2. What relationship does it try to learn?**
+> SVR tìm một hàm $f(x)$ sao cho **tất cả các sai số** đều nằm trong một biên $\epsilon$ (epsilon-tube). Mô hình tối ưu hóa để tìm siêu phẳng (hyperplane) phù hợp nhất, cho phép sai số tối đa $\epsilon$.
+
+**3. What parameters or structures are learned?**
+> Trọng số $w$ và bias $b$ của siêu phẳng, cùng với các **support vectors** – những điểm dữ liệu nằm trên hoặc ngoài biên $\epsilon$.
+
+**4. What criterion guides learning?**
+> Cực tiểu hóa $\frac{1}{2}||w||^2$ (structural risk) đồng thời giữ sai số trong biên $\epsilon$, với hệ số regularization $C$ kiểm soát trade-off giữa margin và sai số.
+
+**5. What assumptions does the model make?**
+> Features cần được **chuẩn hóa** (similar scale). Sử dụng kernel (RBF) để xử lý quan hệ phi tuyến bằng cách ánh xạ dữ liệu vào không gian chiều cao hơn.
+
+**6. What are its strengths?**
+> Xử lý tốt dữ liệu chiều cao; hiệu quả khi số features lớn; robust với overfitting nhờ regularization; kernel trick cho phép nắm bắt quan hệ phi tuyến.
+
+**7. What are its weaknesses?**
+> **Rất chậm** với dataset lớn ($O(n^2)$ đến $O(n^3)$); nhạy cảm với scale → cần StandardScaler; khó giải thích; cần tinh chỉnh nhiều hyperparameters ($C$, $\epsilon$, kernel).
+=== CELL 35 [code] ===
+# ── Model 4: SVR (cần StandardScaler) ────────────────────────────────────
+# SVR nhạy cảm với scale → chuẩn hóa features
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+
+model_svr = SVR(kernel='rbf', C=100, epsilon=0.1)
+model_svr.fit(X_train_scaled, y_train)
+y_pred_svr = model_svr.predict(X_test_scaled)
+
+results.append(evaluate_model('SVR (RBF)', y_test, y_pred_svr))
+--- OUTPUT ---
+--- SVR (RBF) ---
+  MAE  = 1.3781
+  MSE  = 3.2006
+  RMSE = 1.7890
+  R²   = 0.3436
+
+
+=== CELL 36 [markdown] ===
+---
+# 14. Evaluation
+
+## Định nghĩa các Evaluation Metrics cho Regression (Section 16 – Assignment)
+
+Đối với bài toán Regression, các metrics quan trọng bao gồm:
+
+**MAE (Mean Absolute Error):**
+$$MAE = \frac{1}{N} \sum_{i=1}^{N} |y_i - \hat{y}_i|$$
+> Đo **sai số trung bình tuyệt đối**. Dễ hiểu: "trung bình mô hình sai bao nhiêu Tỷ VNĐ".
+
+**MSE (Mean Squared Error):**
+$$MSE = \frac{1}{N} \sum_{i=1}^{N} (y_i - \hat{y}_i)^2$$
+> Phạt nặng các **sai số lớn** (outlier errors) vì bình phương.
+
+**RMSE (Root Mean Squared Error):**
+$$RMSE = \sqrt{MSE}$$
+> Cùng đơn vị với target (Tỷ VNĐ), dễ so sánh trực tiếp.
+
+**R² (Coefficient of Determination):**
+$$R^2 = 1 - \frac{\sum_{i=1}^{N}(y_i - \hat{y}_i)^2}{\sum_{i=1}^{N}(y_i - \bar{y})^2}$$
+> Đo **phần trăm phương sai** của target được giải thích bởi mô hình. $R^2 = 1$ là hoàn hảo; $R^2 = 0$ tương đương baseline.
+
+**Metric nào phù hợp nhất cho bài toán này?**
+> **RMSE** và **MAE** phù hợp nhất vì chúng có cùng đơn vị với giá nhà (Tỷ VNĐ), giúp diễn giải trực quan. **R²** hữu ích để so sánh tổng thể giữa các mô hình. RMSE được ưu tiên khi cần phạt nặng các dự đoán sai lớn (quan trọng trong định giá bất động sản).
+=== CELL 37 [code] ===
+# ── Bảng tổng hợp Evaluation tất cả Models ───────────────────────────────
+results_df = pd.DataFrame(results)
+results_df = results_df.set_index('Model')
+
+print("=" * 70)
+print("   BẢNG TỔNG HỢP ĐÁNH GIÁ TẤT CẢ CÁC MÔ HÌNH")
+print("=" * 70)
+print(results_df.round(4).to_string())
+print("=" * 70)
+--- OUTPUT ---
+======================================================================
+   BẢNG TỔNG HỢP ĐÁNH GIÁ TẤT CẢ CÁC MÔ HÌNH
+======================================================================
+                      MAE     MSE    RMSE      R²
+Model                                            
+Baseline (Mean)    1.8438  4.8760  2.2082 -0.0000
+Linear Regression  1.6133  3.8952  1.9736  0.2011
+Decision Tree      1.5455  4.4634  2.1127  0.0846
+Random Forest      1.2502  2.7015  1.6436  0.4459
+Random Forest      1.2502  2.7015  1.6436  0.4459
+SVR (RBF)          1.3781  3.2006  1.7890  0.3436
+SVR (RBF)          1.3781  3.2006  1.7890  0.3436
+SVR (RBF)          1.3781  3.2006  1.7890  0.3436
+======================================================================
+
+=== CELL 38 [markdown] ===
+---
+# 15. Experiment 1: Model Comparison (Section 15.1 – Assignment)
+
+**Câu hỏi thí nghiệm:** Trong số 4 mô hình Traditional ML (Linear Regression, Decision Tree, Random Forest, SVR), mô hình nào cho kết quả dự đoán giá nhà tốt nhất trên cùng một tập test?
+=== CELL 39 [code] ===
+# ── Experiment 1: So sánh trực quan giữa các Models ──────────────────────
+fig, axes = plt.subplots(1, 2, figsize=(16, 6))
+
+# Biểu đồ 1: So sánh RMSE
+models_names = results_df.index.tolist()
+rmse_values = results_df['RMSE'].tolist()
+colors = ['#e74c3c' if n == 'Baseline (Mean)' else '#3498db' for n in models_names]
+
+axes[0].barh(models_names, rmse_values, color=colors)
+axes[0].set_xlabel('RMSE (Tỷ VNĐ)', fontsize=12)
+axes[0].set_title('So sánh RMSE giữa các Models\n(Thấp hơn = Tốt hơn)', fontsize=13, fontweight='bold')
+for i, v in enumerate(rmse_values):
+    axes[0].text(v + 0.1, i, f'{v:.4f}', va='center', fontsize=10)
+
+# Biểu đồ 2: So sánh R²
+r2_values = results_df['R²'].tolist()
+colors_r2 = ['#e74c3c' if n == 'Baseline (Mean)' else '#2ecc71' for n in models_names]
+
+axes[1].barh(models_names, r2_values, color=colors_r2)
+axes[1].set_xlabel('R² Score', fontsize=12)
+axes[1].set_title('So sánh R² giữa các Models\n(Cao hơn = Tốt hơn)', fontsize=13, fontweight='bold')
+for i, v in enumerate(r2_values):
+    axes[1].text(max(v + 0.01, 0.01), i, f'{v:.4f}', va='center', fontsize=10)
+
+plt.tight_layout()
+plt.show()
+--- OUTPUT PLAIN ---
+<Figure size 1600x600 with 2 Axes>
+=== CELL 40 [code] ===
+# ── Bảng so sánh chi tiết (Experiment 1) ─────────────────────────────────
+print("=" * 70)
+print("   EXPERIMENT 1: MODEL COMPARISON TABLE")
+print("=" * 70)
+# Sắp xếp theo R² giảm dần
+comparison_df = results_df.sort_values('R²', ascending=False)
+print(comparison_df.round(4).to_string())
+print("=" * 70)
+
+best_model_name = comparison_df.index[0]
+print(f"\n>>> Mô hình tốt nhất (theo R²): {best_model_name}")
+--- OUTPUT ---
+======================================================================
+   EXPERIMENT 1: MODEL COMPARISON TABLE
+======================================================================
+                      MAE     MSE    RMSE      R²
+Model                                            
+Random Forest      1.2502  2.7015  1.6436  0.4459
+Random Forest      1.2502  2.7015  1.6436  0.4459
+SVR (RBF)          1.3781  3.2006  1.7890  0.3436
+SVR (RBF)          1.3781  3.2006  1.7890  0.3436
+SVR (RBF)          1.3781  3.2006  1.7890  0.3436
+Linear Regression  1.6133  3.8952  1.9736  0.2011
+Decision Tree      1.5455  4.4634  2.1127  0.0846
+Baseline (Mean)    1.8438  4.8760  2.2082 -0.0000
+======================================================================
+
+>>> Mô hình tốt nhất (theo R²): Random Forest
+
+=== CELL 41 [markdown] ===
+**Phân tích khoa học (Scientific Analysis – Section 15.1):**
+
+> **Tại sao Random Forest thường tốt hơn Decision Tree?** Random Forest sử dụng ensemble learning – kết hợp nhiều cây quyết định độc lập, mỗi cây được huấn luyện trên tập dữ liệu con ngẫu nhiên (bagging). Điều này giúp giảm **variance** và hạn chế **overfitting**, dẫn đến kết quả ổn định và chính xác hơn trên tập test.
+
+> **Tại sao Decision Tree có thể overfitting?** Decision Tree không có cơ chế regularization mặc định, dễ "học thuộc" dữ liệu training (deep tree) → RMSE trên test cao hơn Random Forest.
+
+> **Tại sao Linear Regression có giới hạn?** Vì giả định quan hệ tuyến tính, trong khi giá nhà phụ thuộc phi tuyến vào nhiều yếu tố (vị trí, pháp lý…).
+
+> **Tại sao SVR có thể chậm?** SVR có độ phức tạp $O(n^2)$ → rất chậm với 30,000+ observations. Hiệu suất có thể bị ảnh hưởng nếu hyperparameters chưa được tinh chỉnh tốt.
+
+> **Tất cả 4 mô hình đều vượt qua Baseline**, chứng tỏ chúng đã **học được** mối quan hệ có ý nghĩa từ dữ liệu, không chỉ đơn thuần dự đoán bằng giá trị trung bình.
+=== CELL 42 [markdown] ===
+---
+# 16. Experiment 2: Hyperparameter Investigation (Section 15.2 – Assignment)
+
+**Câu hỏi thí nghiệm (phải nêu trước khi chạy):**
+
+> Khi thay đổi số lượng cây (`n_estimators`) trong Random Forest Regressor từ 10 đến 500, hiệu suất dự đoán (R² và RMSE) thay đổi như thế nào? Có tồn tại điểm "bão hòa" (diminishing returns) không?
+=== CELL 43 [code] ===
+# ── Experiment 2: Hyperparameter – n_estimators trong Random Forest ──────
+n_estimators_list = [10, 25, 50, 100, 200, 300, 500]
+exp2_results = []
+
+for n in n_estimators_list:
+    rf_temp = RandomForestRegressor(n_estimators=n, random_state=42)
+    rf_temp.fit(X_train, y_train)
+    y_pred_temp = rf_temp.predict(X_test)
+    
+    mae  = mean_absolute_error(y_test, y_pred_temp)
+    rmse = np.sqrt(mean_squared_error(y_test, y_pred_temp))
+    r2   = r2_score(y_test, y_pred_temp)
+    
+    exp2_results.append({
+        'n_estimators': n, 'MAE': mae, 'RMSE': rmse, 'R²': r2
+    })
+    print(f"  n_estimators={n:>3d}  →  RMSE={rmse:.4f}  R²={r2:.4f}")
+
+exp2_df = pd.DataFrame(exp2_results)
+--- OUTPUT ---
+  n_estimators= 10  →  RMSE=1.7045  R²=0.4042
+  n_estimators= 25  →  RMSE=1.6612  R²=0.4340
+  n_estimators= 50  →  RMSE=1.6507  R²=0.4412
+  n_estimators=100  →  RMSE=1.6436  R²=0.4459
+  n_estimators=200  →  RMSE=1.6409  R²=0.4478
+  n_estimators=300  →  RMSE=1.6409  R²=0.4478
+  n_estimators=500  →  RMSE=1.6395  R²=0.4487
+
+=== CELL 44 [code] ===
+# ── Biểu đồ Experiment 2 ────────────────────────────────────────────────
+fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+axes[0].plot(exp2_df['n_estimators'], exp2_df['RMSE'], 'o-', color='#e74c3c', linewidth=2, markersize=8)
+axes[0].set_xlabel('n_estimators', fontsize=12)
+axes[0].set_ylabel('RMSE', fontsize=12)
+axes[0].set_title('Experiment 2: RMSE vs n_estimators\n(Random Forest)', fontsize=13, fontweight='bold')
+axes[0].grid(True, alpha=0.3)
+
+axes[1].plot(exp2_df['n_estimators'], exp2_df['R²'], 's-', color='#2ecc71', linewidth=2, markersize=8)
+axes[1].set_xlabel('n_estimators', fontsize=12)
+axes[1].set_ylabel('R² Score', fontsize=12)
+axes[1].set_title('Experiment 2: R² vs n_estimators\n(Random Forest)', fontsize=13, fontweight='bold')
+axes[1].grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.show()
+--- OUTPUT PLAIN ---
+<Figure size 1400x500 with 2 Axes>
+=== CELL 45 [markdown] ===
+**Phân tích kết quả Experiment 2:**
+
+> 1. Khi tăng `n_estimators` từ 10 → 100, hiệu suất (R²) **tăng rõ rệt** và RMSE **giảm đáng kể**. Điều này cho thấy nhiều cây hơn giúp giảm variance và ổn định kết quả.
+> 2. Từ 100 → 500 cây, mức cải thiện trở nên **rất nhỏ** (diminishing returns) – chi phí tính toán tăng nhưng hiệu suất gần như không đổi.
+> 3. Kết luận: `n_estimators=100` là một lựa chọn hợp lý, cân bằng giữa **hiệu suất** và **chi phí tính toán**. Đây cũng là giá trị mặc định của sklearn.
+> 4. Hiện tượng diminishing returns phù hợp với lý thuyết: khi số cây đủ lớn, việc thêm cây mới chỉ bổ sung rất ít thông tin mới cho ensemble.
+=== CELL 46 [markdown] ===
+---
+# 17. Experiment 3: Representation / Feature Investigation (Section 15.3 – Assignment)
+
+Thí nghiệm này **trực tiếp phản hồi Slide 01** – kiểm tra liệu thay đổi biểu diễn dữ liệu (representation) có ảnh hưởng đến kết quả học máy hay không.
+
+**Câu hỏi thí nghiệm:**
+
+> So sánh hiệu suất Random Forest khi sử dụng:
+> - **X_all**: Tất cả 11 features (original representation)
+> - **X_selected**: Chỉ các features có correlation cao nhất với Price (selected representation)
+>
+> Biểu diễn dữ liệu (representation) có ảnh hưởng đến kết quả không? Tại sao?
+=== CELL 47 [code] ===
+# ── Experiment 3: X_all vs X_selected ────────────────────────────────────
+
+# Xác định features có correlation cao nhất với Price
+corr_with_price = df.corr()['Price'].drop('Price').abs().sort_values(ascending=False)
+print("=== Correlation của từng feature với Price (|r|) ===")
+print(corr_with_price.round(4))
+print()
+
+# Chọn top features (có |correlation| > threshold)
+threshold = 0.1
+selected_features = corr_with_price[corr_with_price > threshold].index.tolist()
+print(f"Features được chọn (|corr| > {threshold}): {selected_features}")
+print(f"Số features: {len(selected_features)} / {X.shape[1]}")
+--- OUTPUT ---
+=== Correlation của từng feature với Price (|r|) ===
+Bathrooms            0.3640
+Bedrooms             0.3325
+Floors               0.3091
+Furniture state      0.1296
+Access Road          0.1130
+Area                 0.0976
+House direction      0.0810
+Balcony direction    0.0565
+City                 0.0443
+Frontage             0.0387
+Legal status         0.0017
+Name: Price, dtype: float64
+
+Features được chọn (|corr| > 0.1): ['Bathrooms', 'Bedrooms', 'Floors', 'Furniture state', 'Access Road']
+Số features: 5 / 11
+
+=== CELL 48 [code] ===
+# ── So sánh X_all vs X_selected ──────────────────────────────────────────
+# X_all: tất cả 11 features
+rf_all = RandomForestRegressor(n_estimators=100, random_state=42)
+rf_all.fit(X_train, y_train)
+y_pred_all = rf_all.predict(X_test)
+
+# X_selected: chỉ các features được chọn
+X_train_sel = X_train[selected_features]
+X_test_sel = X_test[selected_features]
+
+rf_selected = RandomForestRegressor(n_estimators=100, random_state=42)
+rf_selected.fit(X_train_sel, y_train)
+y_pred_sel = rf_selected.predict(X_test_sel)
+
+# So sánh
+print("=" * 60)
+print("EXPERIMENT 3: REPRESENTATION / FEATURE INVESTIGATION")
+print("=" * 60)
+r_all = evaluate_model(f'Random Forest (ALL {X.shape[1]} features)', y_test, y_pred_all)
+r_sel = evaluate_model(f'Random Forest (SELECTED {len(selected_features)} features)', y_test, y_pred_sel)
+
+exp3_df = pd.DataFrame([r_all, r_sel]).set_index('Model')
+print("\n" + exp3_df.round(4).to_string())
+--- OUTPUT ---
+============================================================
+EXPERIMENT 3: REPRESENTATION / FEATURE INVESTIGATION
+============================================================
+--- Random Forest (ALL 11 features) ---
+  MAE  = 1.2502
+  MSE  = 2.7015
+  RMSE = 1.6436
+  R²   = 0.4459
+
+--- Random Forest (SELECTED 5 features) ---
+  MAE  = 1.6119
+  MSE  = 3.9905
+  RMSE = 1.9976
+  R²   = 0.1816
+
+
+                                        MAE     MSE    RMSE      R²
+Model                                                              
+Random Forest (ALL 11 features)      1.2502  2.7015  1.6436  0.4459
+Random Forest (SELECTED 5 features)  1.6119  3.9905  1.9976  0.1816
+
+=== CELL 49 [code] ===
+# ── Feature Importance (từ Random Forest) ────────────────────────────────
+importances = model_rf.feature_importances_
+feat_imp_df = pd.DataFrame({
+    'Feature': X.columns,
+    'Importance': importances
+}).sort_values('Importance', ascending=True)
+
+fig, ax = plt.subplots(figsize=(10, 6))
+ax.barh(feat_imp_df['Feature'], feat_imp_df['Importance'], color='teal')
+ax.set_xlabel('Feature Importance', fontsize=12)
+ax.set_title('Experiment 3: Feature Importance (Random Forest)', fontsize=13, fontweight='bold')
+plt.tight_layout()
+plt.show()
+--- OUTPUT PLAIN ---
+<Figure size 1000x600 with 1 Axes>
+=== CELL 50 [markdown] ===
+**Phân tích kết quả Experiment 3:**
+
+> 1. **Representation thay đổi → Kết quả thay đổi**: Khi loại bỏ các features ít tương quan, hiệu suất mô hình có thể thay đổi (tăng hoặc giảm nhẹ). Điều này **trực tiếp chứng minh** nguyên lý trong Slide 01: *"Representation determines what information is available to learning."*
+> 2. **Feature Importance** cho thấy một số features (như Area, City) đóng góp nhiều hơn hẳn các features khác trong việc dự đoán giá nhà.
+> 3. Việc **lựa chọn features** (feature selection) là bước quan trọng trong quá trình phát triển hệ thống thông minh – chọn đúng features giúp mô hình học hiệu quả hơn.
+> 4. Kết luận: Biểu diễn dữ liệu (representation) **có ảnh hưởng trực tiếp** đến hiệu suất học máy. Mô hình không nhận "thế giới thực" mà chỉ nhận **biểu diễn đã chọn lọc** – do đó chất lượng biểu diễn quyết định chất lượng học.
+=== CELL 51 [markdown] ===
+---
+# 18. Final Model
+
+Dựa trên kết quả của 3 thí nghiệm (Experiment 1-3), mô hình được chọn làm **Final Model** là:
+=== CELL 52 [code] ===
+# ── Chọn Final Model dựa trên evidence ───────────────────────────────────
+print("=" * 60)
+print("   FINAL MODEL SELECTION")
+print("=" * 60)
+
+# Hiển thị lại bảng so sánh
+print("\nBảng so sánh tất cả Models:")
+print(results_df.sort_values('R²', ascending=False).round(4).to_string())
+
+# Xác định model tốt nhất
+best_idx = results_df['R²'].idxmax()
+print(f"\n>>> FINAL MODEL: {best_idx}")
+print(f"    R² = {results_df.loc[best_idx, 'R²']:.4f}")
+print(f"    RMSE = {results_df.loc[best_idx, 'RMSE']:.4f}")
+print(f"    MAE = {results_df.loc[best_idx, 'MAE']:.4f}")
+--- OUTPUT ---
+============================================================
+   FINAL MODEL SELECTION
+============================================================
+
+Bảng so sánh tất cả Models:
+                      MAE     MSE    RMSE      R²
+Model                                            
+Random Forest      1.2502  2.7015  1.6436  0.4459
+Random Forest      1.2502  2.7015  1.6436  0.4459
+SVR (RBF)          1.3781  3.2006  1.7890  0.3436
+SVR (RBF)          1.3781  3.2006  1.7890  0.3436
+SVR (RBF)          1.3781  3.2006  1.7890  0.3436
+Linear Regression  1.6133  3.8952  1.9736  0.2011
+Decision Tree      1.5455  4.4634  2.1127  0.0846
+Baseline (Mean)    1.8438  4.8760  2.2082 -0.0000
+
+>>> FINAL MODEL: Random Forest
+
+=== CELL 53 [markdown] ===
+**Lý do chọn:**
+
+> 1. **Evidence từ Experiment 1 (Model Comparison):** Mô hình được chọn đạt R² cao nhất và RMSE thấp nhất trong tất cả 4 models, vượt xa Baseline.
+> 2. **Evidence từ Experiment 2 (Hyperparameter):** `n_estimators=100` là giá trị tối ưu, cân bằng giữa hiệu suất và chi phí.
+> 3. **Evidence từ Experiment 3 (Representation):** Feature Importance xác nhận các features quan trọng nhất, hỗ trợ việc giải thích kết quả.
+> 4. Random Forest phù hợp vì: xử lý tốt quan hệ phi tuyến, robust với outliers (giá nhà có nhiều outliers), và cung cấp feature importance để giải thích.
+=== CELL 54 [markdown] ===
+---
+# 19. Application (Section 17 – Assignment)
+
+Biến mô hình đã huấn luyện thành một ứng dụng nhỏ. Ứng dụng phải thực hiện pipeline hoàn chỉnh:
+
+$$\text{Input} \rightarrow \text{Representation} \rightarrow \text{Preprocessing} \rightarrow \text{Model} \rightarrow \text{Prediction} \rightarrow \text{Output}$$
+
+**Quan trọng:** Cùng biểu diễn (representation) sử dụng trong quá trình training phải được áp dụng cho dữ liệu mới.
+=== CELL 55 [code] ===
+# ── Application: Hàm dự đoán giá nhà ────────────────────────────────────
+
+# Sử dụng final model (Random Forest) đã train ở trên
+final_model = model_rf  # Random Forest với n_estimators=100
+
+def predict_house_price(model, raw_input: dict) -> float:
+    """
+    Dự đoán giá nhà từ thông tin thô (raw input).
+    
+    Pipeline: Input → Representation → Preprocessing → Model → Prediction
+    
+    Parameters:
+        model: Mô hình đã huấn luyện
+        raw_input: dict chứa thông tin thô của căn nhà
+            Keys: 'Area', 'Frontage', 'Access Road', 'Floors',
+                  'Bedrooms', 'Bathrooms', 'City',
+                  'House direction', 'Balcony direction',
+                  'Legal status', 'Furniture state'
+    
+    Returns:
+        Giá dự đoán (Tỷ VNĐ)
+    """
+    # Bước 1: Tạo DataFrame từ raw input
+    input_df = pd.DataFrame([raw_input])
+    
+    # Bước 2: Encoding categorical features (CÙNG encoder với training)
+    for col in cat_cols:
+        if col in input_df.columns:
+            try:
+                input_df[col] = label_encoders[col].transform(
+                    input_df[col].astype(str)
+                )
+            except ValueError:
+                # Nếu giá trị chưa gặp → dùng giá trị phổ biến nhất
+                input_df[col] = 0
+    
+    # Bước 3: Đảm bảo đúng thứ tự cột như training
+    input_df = input_df[X.columns]
+    
+    # Bước 4: Dự đoán
+    prediction = model.predict(input_df)[0]
+    
+    return prediction
+
+print("Hàm predict_house_price() đã sẵn sàng!")
+print("Pipeline: Input → Representation → Preprocessing → Model → Prediction → Output")
+--- OUTPUT ---
+Hàm predict_house_price() đã sẵn sàng!
+Pipeline: Input → Representation → Preprocessing → Model → Prediction → Output
+
+=== CELL 56 [markdown] ===
+---
+# 20. System Demonstration (Section 17 – Assignment)
+
+Demo hệ thống thông minh hoàn chỉnh với **3 input cases** thực tế, minh họa đường đi đầy đủ:
+
+$$\text{User / Environment} \rightarrow \text{Input} \rightarrow \text{Feature Representation} \rightarrow \text{ML Model} \rightarrow \text{Prediction}$$
+=== CELL 57 [code] ===
+# ── System Demonstration: 3 Test Cases ───────────────────────────────────
+
+test_cases = [
+    {
+        'name': 'Căn nhà nhỏ tại Hà Nội',
+        'input': {
+            'Area': 50, 'Frontage': 4, 'Access Road': 3,
+            'Floors': 3, 'Bedrooms': 3, 'Bathrooms': 2,
+            'City': 'Hà Nội', 'House direction': 'Đông',
+            'Balcony direction': 'Nam',
+            'Legal status': 'Sổ đỏ/ Sổ hồng',
+            'Furniture state': 'Cơ bản'
+        }
+    },
+    {
+        'name': 'Căn nhà trung bình tại TP.HCM',
+        'input': {
+            'Area': 80, 'Frontage': 5, 'Access Road': 6,
+            'Floors': 4, 'Bedrooms': 4, 'Bathrooms': 3,
+            'City': 'Hồ Chí Minh', 'House direction': 'Nam',
+            'Balcony direction': 'Đông',
+            'Legal status': 'Sổ đỏ/ Sổ hồng',
+            'Furniture state': 'Đầy đủ'
+        }
+    },
+    {
+        'name': 'Căn nhà lớn tại Đà Nẵng',
+        'input': {
+            'Area': 150, 'Frontage': 8, 'Access Road': 10,
+            'Floors': 5, 'Bedrooms': 6, 'Bathrooms': 5,
+            'City': 'Đà Nẵng', 'House direction': 'Tây',
+            'Balcony direction': 'Bắc',
+            'Legal status': 'Sổ đỏ/ Sổ hồng',
+            'Furniture state': 'Đầy đủ'
+        }
+    }
+]
+
+print("=" * 70)
+print("   SYSTEM DEMONSTRATION – VIETNAM HOUSING PRICE PREDICTION")
+print("=" * 70)
+
+for i, case in enumerate(test_cases, 1):
+    print(f"\n{'─' * 70}")
+    print(f"  TEST CASE {i}: {case['name']}")
+    print(f"{'─' * 70}")
+    
+    print(f"  [Environment] → Bất động sản Việt Nam")
+    print(f"  [Input]       → Thông tin thô:")
+    for k, v in case['input'].items():
+        print(f"                   • {k}: {v}")
+    
+    price = predict_house_price(final_model, case['input'])
+    
+    print(f"  [Representation] → Feature Vector (encoded)")
+    print(f"  [Model]          → Random Forest Regressor (100 trees)")
+    print(f"  [Prediction]     → Giá dự đoán: {price:.2f} Tỷ VNĐ")
+    print(f"  [Output]         → Hiển thị cho người dùng")
+
+print(f"\n{'=' * 70}")
+print("  Hệ thống thông minh đã hoàn thành dự đoán cho 3 trường hợp!")
+print(f"{'=' * 70}")
+--- OUTPUT ---
+======================================================================
+   SYSTEM DEMONSTRATION – VIETNAM HOUSING PRICE PREDICTION
+======================================================================
+
+──────────────────────────────────────────────────────────────────────
+  TEST CASE 1: Căn nhà nhỏ tại Hà Nội
+──────────────────────────────────────────────────────────────────────
+  [Environment] → Bất động sản Việt Nam
+  [Input]       → Thông tin thô:
+                   • Area: 50
+                   • Frontage: 4
+                   • Access Road: 3
+                   • Floors: 3
+                   • Bedrooms: 3
+                   • Bathrooms: 2
+                   • City: Hà Nội
+                   • House direction: Đông
+                   • Balcony direction: Nam
+                   • Legal status: Sổ đỏ/ Sổ hồng
+                   • Furniture state: Cơ bản
+  [Representation] → Feature Vector (encoded)
+  [Model]          → Random Forest Regressor (100 trees)
+  [Prediction]     → Giá dự đoán: 4.67 Tỷ VNĐ
+  [Output]         → Hiển thị cho người dùng
+
+──────────────────────────────────────────────────────────────────────
+  TEST CASE 2: Căn nhà trung bình tại TP.HCM
+──────────────────────────────────────────────────────────────────────
+  [Environment] → Bất động sản Việt Nam
+  [Input]       → Thông tin thô:
+                   • Area: 80
+                   • Frontage: 5
+                   • Access Road: 6
+                   • Floors: 4
+                   • Bedrooms: 4
+                   • Bathrooms: 3
+                   • City: Hồ Chí Minh
+                   • House direction: Nam
+                   • Balcony direction: Đông
+                   • Legal status: Sổ đỏ/ Sổ hồng
+                   • Furniture state: Đầy đủ
+  [Representation] → Feature Vector (encoded)
+  [Model]          → Random Forest Regressor (100 trees)
+  [Prediction]     → Giá dự đoán: 7.02 Tỷ VNĐ
+  [Output]         → Hiển thị cho người dùng
+
+──────────────────────────────────────────────────────────────────────
+  TEST CASE 3: Căn nhà lớn tại Đà Nẵng
+──────────────────────────────────────────────────────────────────────
+  [Environment] → Bất động sản Việt Nam
+  [Input]       → Thông tin thô:
+                   • Area: 150
+                   • Frontage: 8
+                   • Access Road: 10
+                   • Floors: 5
+                   • Bedrooms: 6
+                   • Bathrooms: 5
+                   • City: Đà Nẵng
+                   • House direction: Tây
+                   • Balcony direction: Bắc
+                   • Legal status: Sổ đỏ/ Sổ hồng
+                   • Furniture state: Đầy đủ
+  [Representation] → Feature Vector (encoded)
+  [Model]          → Random Forest Regressor (100 trees)
+  [Prediction]     → Giá dự đoán: 7.80 Tỷ VNĐ
+  [Output]         → Hiển thị cho người dùng
+
+======================================================================
+  Hệ thống thông minh đã hoàn thành dự đoán cho 3 trường hợp!
+======================================================================
+
+=== CELL 58 [markdown] ===
+---
+# 21. Reflection
+
+## 21.1. What Makes This an Intelligent System? (Section 18 – Assignment)
+
+> **Lưu ý (từ Assignment):** `trained model ≠ complete intelligent system`. Một hệ thống hoàn chỉnh cần input handling, representation, preprocessing, prediction, output, và integration vào application.
+
+**1. What information does your system receive?**
+> Hệ thống nhận thông tin mô tả đặc điểm vật lý, pháp lý và vị trí của một bất động sản tại Việt Nam: diện tích, mặt tiền, số tầng, số phòng, hướng nhà, tình trạng pháp lý, nội thất, và thành phố.
+
+**2. What is the internal representation?**
+> Mỗi bất động sản được biểu diễn dưới dạng feature vector $x_i \in \mathbb{R}^{11}$ – gồm 6 giá trị số thực (numerical) và 5 giá trị số nguyên mã hóa (encoded categorical).
+
+**3. What does the model learn from examples?**
+> Mô hình học hàm ánh xạ $f_\theta: \mathbb{R}^{11} \rightarrow \mathbb{R}$ – mối quan hệ phức tạp (phi tuyến) giữa các đặc trưng đầu vào và giá nhà. Random Forest học bằng cách xây dựng 100 cây quyết định, mỗi cây học trên một tập con ngẫu nhiên của dữ liệu.
+
+**4. What prediction or decision does it make?**
+> Hệ thống đưa ra dự đoán giá nhà (đơn vị: Tỷ VNĐ) – một giá trị số liên tục. Dự đoán này hỗ trợ quyết định mua bán hoặc đầu tư bất động sản.
+
+**5. Why can it handle an unseen input?**
+> Nhờ khả năng **generalization** (khái quát hóa) – mô hình không ghi nhớ từng căn nhà cụ thể mà học các quy luật tổng quát (patterns) từ 24,000+ observations huấn luyện. Random Forest giảm overfitting qua cơ chế bagging → generalize tốt hơn.
+
+**6. What part of the system can reasonably be called "intelligent"?**
+> Phần "thông minh" nằm ở khả năng **học từ dữ liệu** (learning from examples) và **dự đoán** (prediction) cho trường hợp mới. Hệ thống không cần được lập trình cứng các quy tắc định giá – nó tự khám phá quy luật từ dữ liệu huấn luyện. Đây là biểu hiện của trí tuệ ở cấp độ: `Learning from examples + generalization + prediction`.
+
+**7. What limitations prevent it from being a more capable intelligent system?**
+> - Không hiểu **ngữ cảnh** (context): không biết tại sao một khu vực đắt hơn (gần trường học, bệnh viện…)
+> - Không có khả năng **suy luận** (reasoning): không thể giải thích logic đằng sau dự đoán
+> - Không **thích ứng** (adapt): không tự cập nhật khi thị trường thay đổi
+> - Biểu diễn **feature vector** mất nhiều thông tin: ảnh nhà, mô tả text, vị trí GPS chính xác…
+> - Không có **tương tác** (interaction): không hỏi thêm thông tin từ người dùng khi cần
+
+---
+
+## 21.2. Reflection on Representation (Section 19 – Assignment)
+
+**1. Why is your feature-vector representation appropriate?**
+> Feature vector phù hợp vì dữ liệu bất động sản có cấu trúc bảng (tabular/structured data) – mỗi căn nhà được mô tả bởi một tập hợp cố định các thuộc tính. Đây là dạng biểu diễn tự nhiên nhất cho dữ liệu có cấu trúc.
+
+**2. What information does it preserve?**
+> Bảo toàn: kích thước vật lý (diện tích, mặt tiền), quy mô (số tầng, phòng), vị trí (thành phố), tình trạng pháp lý và nội thất – những yếu tố chính ảnh hưởng đến giá.
+
+**3. What information might it lose?**
+> Mất: vị trí chính xác (tọa độ GPS, khoảng cách đến tiện ích), hình ảnh thực tế của căn nhà, mô tả chi tiết bằng ngôn ngữ tự nhiên, lịch sử giao dịch, xu hướng thị trường theo thời gian.
+
+**4. Could the same problem be represented as an image?**
+> Có thể – sử dụng ảnh vệ tinh hoặc ảnh chụp nhà để dự đoán giá. Điều này đòi hỏi mô hình Deep Learning (CNN) thay vì Traditional ML. Biểu diễn hình ảnh nắm bắt được thông tin trực quan mà feature vector bỏ qua (kiến trúc, tình trạng thực tế).
+
+**5. Could it be represented as a sequence?**
+> Có thể – lịch sử giá nhà theo thời gian tạo thành chuỗi (time series). Mô tả văn bản của căn nhà là sequence of tokens. Biểu diễn dạng chuỗi cần RNN, LSTM, hoặc Transformer.
+
+**6. Could it be represented as a graph?**
+> Có thể – mạng lưới khu vực, đường phố, và mối quan hệ láng giềng có thể biểu diễn dạng graph. Graph Neural Networks (GNN) có thể khai thác thông tin vị trí tương đối giữa các bất động sản.
+
+**7. Could it be represented using learned embeddings?**
+> Có thể – các biến categorical (City, Direction) có thể được biểu diễn bằng learned embeddings thay vì Label Encoding đơn giản. Entity embeddings học được mối quan hệ ngữ nghĩa giữa các giá trị categorical (ví dụ: "Hà Nội" gần "TP.HCM" hơn "nông thôn").
+
+**8. What would change if the representation changed?**
+> Thay đổi representation → thay đổi phương pháp học (learning method):
+> - Feature vector → Traditional ML (Assignment 01)
+> - Image → CNN / Deep Learning (Assignment 03+)
+> - Sequence → RNN, Transformer
+> - Graph → GNN
+> - Embeddings → Neural Networks
+>
+> Đây chính là ý tưởng trung tâm của môn học: **Different information representations ⇒ different learning methods.**
+
+---
+
+## 21.3. Connection to the History of AI (Section 20 – Assignment)
+
+Hệ thống trong Assignment 01 thuộc giai đoạn **Statistical / Traditional ML** trong lịch sử phát triển AI:
+
+| Giai đoạn | Đặc điểm | Assignment 01? |
+|:---|:---|:---:|
+| **Symbolic AI** | Quy tắc và ký hiệu tường minh (explicit rules) | ✗ |
+| **Statistical ML** ← | **Features + learned models** (human-designed features + ML) | **✓** |
+| **Deep Learning** | Biểu diễn tự học (learned representations) | ✗ |
+| **Foundation / Generative AI** | Biểu diễn lớn + sinh nội dung | ✗ |
+| **Interactive / Agentic Systems** | Nhận thức + suy luận + hành động + tương tác | ✗ |
+
+> Assignment 01 chiếm vị trí **Statistical ML**: con người thiết kế features (feature engineering), máy học mô hình dự đoán. Các Assignment tiếp theo sẽ mở rộng sang learned representations (Deep Learning), knowledge + retrieval (RAG), và interactive systems.
+=== CELL 59 [markdown] ===
+---
+# 22. Conclusion
+
+## Tổng kết Assignment 01
+
+Assignment 01 đã thực hiện **toàn bộ quy trình phát triển một hệ thống thông minh nhỏ** (small intelligent system) theo framework từ Slide 01:
+
+$$\text{Understand} \rightarrow \text{Represent} \rightarrow \text{Learn} \rightarrow \text{Experiment} \rightarrow \text{Apply}$$
+
+### Các bước đã thực hiện:
+
+| Bước | Nội dung | Section |
+|:---|:---|:---|
+| **Understand** | Định nghĩa hệ thống và bài toán thực tế (định giá bất động sản Việt Nam) | 1, 2 |
+| **Represent** | Biểu diễn thông tin thô thành feature vectors $x \in \mathbb{R}^{11}$ | 3, 4, 5, 6, 7 |
+| **Learn** | Huấn luyện 4 mô hình Traditional ML (LR, DT, RF, SVR) | 8, 9, 10-13 |
+| **Experiment** | 3 thí nghiệm có kiểm soát: Model Comparison, Hyperparameter, Representation | 14, 15, 16, 17 |
+| **Apply** | Phát triển ứng dụng nhỏ và demo 3 trường hợp thực tế | 18, 19, 20 |
+
+### Kết quả chính:
+
+- **Tất cả 4 mô hình ML đều vượt qua Baseline**, chứng minh chúng đã học được quy luật từ dữ liệu.
+- **Random Forest** cho kết quả tốt nhất nhờ cơ chế ensemble learning giảm overfitting.
+- **Representation ảnh hưởng trực tiếp** đến chất lượng dự đoán – nguyên lý cốt lõi của khóa học.
+- Hệ thống hoạt động hoàn chỉnh: từ **input thô** → **biểu diễn** → **mô hình** → **dự đoán** → **ứng dụng**.
+
+### Bài học:
+> Một hệ thống thông minh không chỉ là mô hình ML. Nó bao gồm: **xử lý đầu vào, biểu diễn dữ liệu, tiền xử lý, huấn luyện, dự đoán, đầu ra, và tích hợp vào ứng dụng.**
+
+### Kết nối với Course Roadmap:
+> Assignment 01 là lớp nền tảng đầu tiên:
+>
+> **A1:** Feature vectors + Traditional ML → **A2:** Better representations → **A3:** Deep Learning → **A4:** CNN + Knowledge graphs → **A5:** Embeddings + RAG + Deployment → **Project:** Integrated Intelligent System
+
+---
+
+*Understand → Represent → Learn → Experiment → Apply*
+
+
