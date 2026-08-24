@@ -81,13 +81,14 @@ def main():
     }
     
     import gzip
-    model_file = 'model_data.pkl.gz'
+    os.makedirs('api', exist_ok=True)
+    model_file = os.path.join('api', 'model_data.pkl.gz')
     with gzip.open(model_file, 'wb') as f:
         pickle.dump(model_data, f)
     print(f"Saved compressed model and metadata to '{model_file}'.")
     
     # Save categories JSON for frontend consumption
-    categories_file = 'categories.json'
+    categories_file = os.path.join('api', 'categories.json')
     with open(categories_file, 'w', encoding='utf-8') as f:
         json.dump(categories, f, ensure_ascii=False, indent=4)
     print(f"Saved frontend category options to '{categories_file}'.")

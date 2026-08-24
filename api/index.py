@@ -6,9 +6,10 @@ import numpy as np
 import pandas as pd
 import gzip
 
-# Define paths relative to this file (api/index.py -> parent folder is root)
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-template_dir = os.path.join(BASE_DIR, 'templates')
+# Define paths relative to this file (api/index.py)
+API_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.dirname(API_DIR)
+template_dir = os.path.join(ROOT_DIR, 'templates')
 
 app = Flask(__name__, template_folder=template_dir)
 
@@ -25,7 +26,7 @@ cat_cols = None
 # Load model data
 def load_model():
     global model_data, model, encoders, medians, modes, feature_names, num_cols, cat_cols
-    model_file = os.path.join(BASE_DIR, 'model_data.pkl.gz')
+    model_file = os.path.join(API_DIR, 'model_data.pkl.gz')
     
     if os.path.exists(model_file):
         try:
@@ -56,7 +57,7 @@ def index():
 
 @app.route('/api/categories', methods=['GET'])
 def get_categories():
-    categories_file = os.path.join(BASE_DIR, 'categories.json')
+    categories_file = os.path.join(API_DIR, 'categories.json')
     if os.path.exists(categories_file):
         try:
             with open(categories_file, 'r', encoding='utf-8') as f:
